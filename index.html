@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TSTS GENESIS - Roof Cal v1.95</title>
+    <style>
+        :root { --neon-blue: #00f2ff; --neon-green: #39ff14; --neon-red: #ff0055; --dark-bg: #030507; }
+        body { background-color: var(--dark-bg); color: #e0faff; font-family: 'Share Tech Mono', monospace; margin: 0; padding: 10px; }
+        #app { border: 2px solid #1a3a4a; border-radius: 12px; padding: 12px; min-height: 94vh; display: flex; flex-direction: column; justify-content: space-between; }
+        header { text-align: center; border-bottom: 2px solid var(--neon-blue); padding-bottom: 5px; }
+        h1 { font-size: 1.3rem; margin: 0; letter-spacing: 2px; color: var(--neon-blue); }
+
+        .result-panel { background: rgba(0, 0, 0, 0.8); border: 2px solid var(--neon-blue); border-radius: 15px; margin: 15px 0; padding: 20px; text-align: center; }
+        .val-label { font-size: 0.9rem; color: #88a; margin-bottom: 5px; text-transform: uppercase; }
+        .val-display { font-size: 4.2rem; font-weight: bold; line-height: 1; margin-bottom: 15px; }
+        #estH { color: var(--neon-green); text-shadow: 0 0 20px var(--neon-green); }
+        #estX { color: var(--neon-blue); text-shadow: 0 0 20px var(--neon-blue); }
+        .unit { font-size: 1.2rem; color: #555; margin-left: 5px; }
+
+        .panel { background: rgba(16, 24, 32, 0.9); border: 1px solid #1a3a4a; padding: 12px; border-radius: 8px; margin-bottom: 8px; }
+        label { font-size: 0.85rem; font-weight: bold; color: #88a; display: block; margin-bottom: 4px; }
+        input { width: 100%; background: #000; border: 1px solid #2a4a5a; color: var(--neon-green); font-size: 1.4rem; padding: 6px; box-sizing: border-box; border-radius: 6px; text-align: center; }
+        .highlight { border-left: 4px solid var(--neon-red); padding-left: 10px; }
+
+        .btn-ready { width: 100%; padding: 20px; background: var(--neon-blue); color: #000; font-weight: bold; font-size: 1.5rem; cursor: pointer; border: none; border-radius: 10px; text-transform: uppercase; }
+        .btn-active { background: var(--neon-red); color: #fff; box-shadow: 0 0 15px var(--neon-red); }
+        .status-msg { font-size: 0.75rem; text-align: center; color: var(--neon-blue); margin-top: 10px; font-style: italic; }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <header><h1>CoG PRECISION v1.95</h1></header>
+
+        <div class="result-panel">
+            <div class="val-label">ESTIMATED HEIGHT (h)</div>
+            <div class="val-display" id="estH">0.500<span class="unit">m</span></div>
+            <div class="val-label">ESTIMATED LONG (x)</div>
+            <div class="val-display" id="estX" style="margin-bottom:0;">0.950<span class="unit">m</span></div>
+        </div>
+
+        <div id="status" class="status-msg">READY: MOUNT SENSOR ON ROOF CENTER</div>
+
+        <section class="panel">
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+                <div class="field"><label>ROOF Z (m)</label><input type="number" id="mountZ" value="1.75"></div>
+                <div class="field highlight"><label>HUB H (m)</label><input type="number" id="hubH" value="0.30"></div>
+            </div>
+            <div style="margin-top:8px;">
+                <label>ROOF SENSOR X (FRONT AXLE to SENSOR)</label>
+                <input type="number" id="mountX" value="0.80">
+            </div>
+        </section>
+
+        <section class="panel" style="border-left-color: var(--neon-green);">
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+                <div class="field"><label>GUESS h</label><input type="number" id="guessH" value="0.50"></div>
+                <div class="field"><label>GUESS x</label><input type="number" id="guessX" value="0.95"></div>
+            </div>
+        </section>
+
+        <button id="ctrlBtn" class="btn-ready">ACTIVATE ENGINE</button>
+    </div>
+
+    <script>
+        class CoGEngine {
+            constructor() {
+                this.isRunning = false;
+                this.estH = 0.500; this.estX = 0.950;
+                this.alpha = 0.02; this.lastTime = Date.now();
+                this.init();
+            }
+            init() { document.getElementById('ctrlBtn').onclick = () => this.toggle(); }
+            async toggle() {
+                if (!this.isRunning) {
+                    if (typeof DeviceMotionEvent.requestPermission === 'function') await DeviceMotionEvent.requestPermission();
+                    this.lastTime = Date.now();
+                    window.addEventListener('devicemotion', (e) => this.process(e));
+                    this.isRunning = true;
+                    document.getElementById('ctrlBtn').innerText = "CALIBRATING...";
+                    document.getElementById('ctrlBtn').classList.add('btn-active');
+                } else { location.reload(); }
+            }
+            process(e) {
+                const now = Date.now(); const dt = (now - this.lastTime) / 1000; this.lastTime = now;
+                const acc = e.accelerationIncludingGravity; const rot = e.rotationRate;
+                const mZ = parseFloat(document.getElementById('mountZ').value);
+                const mX = parseFloat(document.getElementById('mountX').value);
+                const hh = parseFloat(document.getElementById('hubH').value);
+                const gH = parseFloat(document.getElementById('guessH').value);
+                const gX = parseFloat(document.getElementById('guessX').value);
+
+                const ay = acc.y || 0; const rollRate = (rot.alpha || 0) * (Math.PI / 180);
+                if (Math.abs(rollRate) > 0.12) {
+                    document.getElementById('status').innerText = "WEAVING: ANALYZING ROLL MOMENT...";
+                    let dynamicH = mZ - (Math.abs(ay) / (Math.abs(rollRate) + 0.05)) * 0.12;
+                    this.estH += (dynamicH - this.estH) * this.alpha;
+                }
+                const ax = acc.z || 0; const pitchRate = (rot.beta || 0) * (Math.PI / 180);
+                if (Math.abs(pitchRate) > 0.12) {
+                    document.getElementById('status').innerText = "BRAKING: ANALYZING PITCH MOMENT...";
+                    let dynamicX = mX - (ax / (Math.abs(pitchRate) + 0.05)) * 0.08;
+                    this.estX += (dynamicX - this.estX) * this.alpha;
+                }
+                document.getElementById('estH').firstChild.textContent = this.estH.toFixed(3);
+                document.getElementById('estX').firstChild.textContent = this.estX.toFixed(3);
+            }
+        }
+        new CoGEngine();
+    </script>
+</body>
+</html>
