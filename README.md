@@ -1,9 +1,3 @@
-世界初の「モバイル高所観測によるCoG特定システム」として、GitHubリポジトリの顔となる **README.md** を完璧にまとめました。
-
-このプロジェクトの独自性と、月曜日の「基礎研究」に向けた実戦的なガイドを凝縮しています。
-
----
-
 # TSTS GENESIS - CoG Master v1.95
 
 ### High-Altitude Sensory Input for 3D Center of Gravity Localization
@@ -56,5 +50,3 @@
 ### 次のステップへの準備
 
 READMEがまとまったことで、このプロジェクトの「背骨」が確定しました。
-
-**「月曜日の実走後、得られた  と  をこのREADMEの『Result Log』として追記し、そのまま『荷重演算レイヤー』の実装へ進みましょうか？」**🚀🛻📐💻❄️
